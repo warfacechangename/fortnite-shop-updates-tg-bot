@@ -9,7 +9,7 @@ on:
       force:
         description: "Отправить полный магазин принудительно"
         required: false
-        default: true
+        default: false
         type: boolean
 
 concurrency:
