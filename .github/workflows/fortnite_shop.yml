@@ -11,7 +11,7 @@ on:
       force:
         description: "Отправить полный магазин принудительно"
         required: false
-        default: "true"
+        default: true
         type: boolean
 
 # Запрещает двум запускам работать одновременно и конфликтовать за state.json
