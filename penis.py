@@ -232,7 +232,9 @@ def build_messages(
     return messages
 
 
-def send_telegram_message(token: str, chat_id: str, text: str) -> None:
+def send_telegram_message(
+    session: requests.Session, token: str, chat_id: str, text: str
+) -> None:
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {
         "chat_id": chat_id,
@@ -240,18 +242,32 @@ def send_telegram_message(token: str, chat_id: str, text: str) -> None:
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
-    for attempt in range(1, 5):
-        resp = requests.post(url, json=payload, timeout=20)
+    for attempt in range(1, 6):
+        try:
+            resp = session.post(url, json=payload, timeout=25)
+        except requests.RequestException as exc:
+            print(f"Сетевой сбой Telegram (попытка {attempt}/5): {exc}")
+            session.close()
+            time.sleep(2 * attempt)
+            continue
+
         if resp.status_code == 429:
             retry_after = resp.json().get("parameters", {}).get("retry_after", 5)
             print(f"Rate limit Telegram, ждём {retry_after} сек...")
             time.sleep(retry_after + 1)
             continue
+
+        if resp.status_code >= 500:
+            print(f"Сервер Telegram вернул {resp.status_code} (попытка {attempt}/5)")
+            time.sleep(2 * attempt)
+            continue
+
         data = resp.json()
         if not resp.ok or not data.get("ok"):
             raise RuntimeError(f"Ошибка Telegram API: {data}")
         return
-    raise RuntimeError("Не удалось отправить сообщение после 4 попыток")
+
+    raise RuntimeError("Не удалось отправить сообщение после 5 попыток")
 
 
 def main() -> int:
@@ -308,10 +324,11 @@ def main() -> int:
         messages = build_messages(shop_data, prev_offer_ids)
 
     if messages:
-        for chat_id in chat_ids:
-            for msg in messages:
-                send_telegram_message(bot_token, chat_id, msg)
-                time.sleep(0.5)
+        with requests.Session() as tg_session:
+            for chat_id in chat_ids:
+                for msg in messages:
+                    send_telegram_message(tg_session, bot_token, chat_id, msg)
+                    time.sleep(1.0)
         print(f"Отправлено сообщений: {len(messages)} (получателей: {len(chat_ids)}).")
     else:
         print("Нет позиций для отправки после фильтрации секций.")
