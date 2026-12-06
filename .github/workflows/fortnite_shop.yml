@@ -2,9 +2,7 @@ name: Fortnite Shop Telegram Bot
 
 on:
   schedule:
-    # Минимальный интервал GitHub Actions — 5 минут.
-    # Запускаем со сдвигом от :00, чтобы реже попадать в пиковую нагрузку очередей.
-    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+    - cron: "*/5 * * * *"
 
   workflow_dispatch:
     inputs:
@@ -14,7 +12,6 @@ on:
         default: true
         type: boolean
 
-# Запрещает двум запускам работать одновременно и конфликтовать за state.json
 concurrency:
   group: fortnite-shop-bot
   cancel-in-progress: false
@@ -29,6 +26,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -43,7 +43,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FORCE_SEND: ${{ inputs.force || 'false' }}
+          FORCE_SEND: ${{ inputs.force }}
         run: python bot.py
 
       - name: Save updated state
@@ -53,5 +53,6 @@ jobs:
           if [ -n "$(git status --porcelain state.json)" ]; then
             git add state.json
             git commit -m "chore: update shop state [skip ci]"
+            git pull --rebase
             git push
           fi
