@@ -6,11 +6,15 @@ on:
 
   workflow_dispatch:
     inputs:
-      force:
-        description: "Отправить полный магазин принудительно"
+      mode:
+        description: "Режим (only_new — только новинки, test_12 — тест картинки на 12 товарах, full — весь магазин)"
         required: false
-        default: false
-        type: boolean
+        default: "only_new"
+        type: choice
+        options:
+          - only_new
+          - test_12
+          - full
 
 concurrency:
   group: fortnite-shop-bot
@@ -36,6 +40,9 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      - name: Install system fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+
       - name: Install dependencies
         run: pip install -r requirements.txt
 
@@ -43,7 +50,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FORCE_SEND: ${{ inputs.force }}
+          RUN_MODE: ${{ inputs.mode || 'only_new' }}
         run: python penis.py
 
       - name: Save updated state
